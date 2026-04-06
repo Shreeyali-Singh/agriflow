@@ -1,0 +1,54 @@
+version: "1"
+
+steps:
+  - name: build-push-docker
+    image: docker-utilities.binrepo.cglcloud.in/enablementtools/docker-plugin:3-stable
+    ruleset:
+      if:
+        branch: [ dev, stage, main ]
+        event: [ push ]
+    parameters:
+      build_args:
+        - BRANCH_NAME=${VELA_BUILD_BRANCH}
+        - BUILD_COMMIT=${VELA_BUILD_COMMIT}
+      max_tries: 100
+      dockerfile: Dockerfile
+      repo: agtapac/agriflow
+      tags: ${VELA_BUILD_COMMIT:0:7}
+
+  - name: update-app-version
+    image: alpine
+    commands:
+      - sed -i "s/APP_VERSION/\"${VELA_BUILD_COMMIT:0:7}\"/g" .captain.yml
+
+  - name: captain-deploy-dev
+    image: docker-utilities.binrepo.cglcloud.in/captain:1-stable
+    ruleset:
+      if:
+        event: [ push ]
+        branch: [ dev ]
+    parameters:
+      run_apply: true
+      env: dev
+
+  - name: captain-deploy-stage
+    image: docker-utilities.binrepo.cglcloud.in/captain:1-stable
+    ruleset:
+      if:
+        event: [ push ]
+        branch: [ stage ]
+    parameters:
+      run_apply: true
+      env: stage
+      enforce_cnp: false
+
+  - name: captain-deploy-prod
+    image: docker-utilities.binrepo.cglcloud.in/captain:1-stable
+    ruleset:
+      if:
+        event: [ push ]
+        branch: [ main ]
+    parameters:
+      run_apply: true
+      env: prod
+      enforce_cnp: false
